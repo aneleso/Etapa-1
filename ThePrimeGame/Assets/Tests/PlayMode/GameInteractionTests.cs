@@ -202,6 +202,15 @@ namespace ThePrimeGame.Tests
         [UnityTest]
         public IEnumerator VictoryAndReplayAreFunctional()
         {
+            int successCount = 0;
+            int restartCount = 0;
+            int tapCount = 0;
+            game.Audio.CueChanged += cue =>
+            {
+                if (cue == AudioCue.Success) successCount++;
+                if (cue == AudioCue.Restart) restartCount++;
+                if (cue == AudioCue.ButtonTap) tapCount++;
+            };
             for (int i = 0; i < 4; i++)
             {
                 game.SelectPiece(game.Hud.Pieces[i]);
@@ -210,9 +219,25 @@ namespace ThePrimeGame.Tests
             yield return WaitForFeedback(() => game.Hud.VictoryVisible, "The victory dialog never opened.");
             Assert.That(game.Session.IsComplete, Is.True);
             Assert.That(game.Hud.VictoryVisible, Is.True);
+            Assert.That(successCount, Is.EqualTo(1));
+            var victoryPanel = game.Hud.Canvas.transform.Find("Victory Overlay/Victory Panel");
+            Assert.That(victoryPanel.GetComponent<Image>().sprite.name, Is.EqualTo("panel"));
+            Assert.That(victoryPanel.Find("Construction Badge").GetComponent<Image>().sprite.name,
+                Is.EqualTo("construction_badge"));
+            var replay = victoryPanel.Find("Replay Button").GetComponent<Button>();
+            Assert.That(replay.transition, Is.EqualTo(Selectable.Transition.SpriteSwap));
+            Assert.That(replay.spriteState.selectedSprite.name, Is.EqualTo("primary_highlight"));
             yield return Capture("02-victoria.png");
-            game.Restart();
+            victoryPanel.Find("View Construction Button").GetComponent<Button>().onClick.Invoke();
+            Assert.That(game.Hud.VictoryVisible, Is.False);
+            Assert.That(game.Session.PlacedCount, Is.EqualTo(4));
+            Assert.That(game.Hud.AudioDescription, Is.EqualTo(GameText.Get("audioButtonTap")));
+            game.Hud.Canvas.transform.Find("Restart Button").GetComponent<Button>().onClick.Invoke();
             yield return null;
+            Assert.That(successCount, Is.EqualTo(1), "Opening or closing the dialog must not replay the victory cue.");
+            Assert.That(restartCount, Is.EqualTo(1));
+            Assert.That(tapCount, Is.EqualTo(1));
+            Assert.That(game.Hud.AudioDescription, Is.EqualTo(GameText.Get("audioRestart")));
             Assert.That(game.Session.PlacedCount, Is.Zero);
             Assert.That(game.Hud.VictoryVisible, Is.False);
             foreach (var piece in game.Hud.Pieces) Assert.That(piece.IsPlaced, Is.False);
@@ -256,7 +281,15 @@ namespace ThePrimeGame.Tests
             var panel = game.Hud.Canvas.transform.Find("Victory Overlay/Victory Panel");
             Assert.That(panel, Is.Not.Null);
             Assert.That(System.Array.Exists(panel.GetComponentsInChildren<Text>(), label => label.text == description), Is.True);
+            game.ToggleSound();
+            Assert.That(System.Array.Exists(panel.GetComponentsInChildren<Text>(),
+                label => label.text == GameText.Get("audioSuccess")), Is.True);
+            game.ToggleSound();
             foreach (var source in game.GetComponents<AudioSource>()) Assert.That(source.mute, Is.True);
+            panel.Find("Replay Button").GetComponent<Button>().onClick.Invoke();
+            Assert.That(game.Session.PlacedCount, Is.Zero);
+            Assert.That(game.Hud.AudioDescription, Is.EqualTo(GameText.Get("audioMutedCue", GameText.Get("audioRestart"))));
+            Assert.That(game.Audio.IsMuted, Is.True);
         }
 
         [UnityTest]

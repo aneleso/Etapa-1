@@ -185,6 +185,14 @@
       "value": "[Campanilla de logro]"
     },
     {
+      "key": "audioButtonTap",
+      "value": "[Toque suave: botón activado]"
+    },
+    {
+      "key": "audioRestart",
+      "value": "[Dos notas suaves: partida reiniciada]"
+    },
+    {
       "key": "audioMuted",
       "value": "[Audio silenciado]"
     },

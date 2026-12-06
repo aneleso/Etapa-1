@@ -146,8 +146,17 @@ namespace ThePrimeGame
             else Hud.ShowRestartConfirmation();
         }
 
+        public void Restart() => ResetRound(false);
+        public void Replay() => ResetRound(true);
+
+        public void ViewConstruction()
+        {
+            Hud.HideVictory();
+            Audio.ButtonTap();
+        }
+
         // Reset in place so restarting does not interrupt audio preferences or reload art.
-        public void Restart()
+        private void ResetRound(bool replayButtonPressed)
         {
             if (celebration != null) StopCoroutine(celebration);
             celebration = null;
@@ -162,6 +171,7 @@ namespace ThePrimeGame
             Hud.UpdateProgress(0);
             Hud.Message(GameText.Get("initialStatus"));
             EventSystem.current?.SetSelectedGameObject(Hud.Pieces[0].gameObject);
+            Audio.Restart(replayButtonPressed);
         }
 
         /// <summary>Starts feedback after the piece reaches its slot, keeping it clear of the victory dialog.</summary>

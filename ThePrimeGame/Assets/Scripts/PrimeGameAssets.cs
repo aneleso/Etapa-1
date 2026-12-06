@@ -21,6 +21,21 @@ namespace ThePrimeGame
         public AudioClip snap;
         public AudioClip success;
         public AudioClip ambient;
+        public Sprite victoryPanel;
+        public Sprite constructionBadge;
+        public VictoryButtonArt replayButton;
+        public VictoryButtonArt viewConstructionButton;
+        public AudioClip buttonTap;
+        public AudioClip restartSoft;
+
+        [System.Serializable]
+        public struct VictoryButtonArt
+        {
+            public Sprite normal;
+            public Sprite highlighted;
+            public Sprite pressed;
+            public Sprite icon;
+        }
 
         /// <summary>Returns the original sprite for a stable piece identity rather than relying on hierarchy names.</summary>
         public Sprite Piece(PieceId id)

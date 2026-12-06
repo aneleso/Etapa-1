@@ -8,11 +8,13 @@ using UnityEngine;
 
 namespace ThePrimeGame.Editor
 {
-    /// <summary>Provides explicit editor commands to create the playable scene and build the Windows game.</summary>
+    /// <summary>Provides editor commands to create the playable scene and export both supported players.</summary>
     public static class ProjectSetup
     {
         public const string ScenePath = "Assets/Scenes/Level1.unity";
         public const string ArtPath = "Assets/Settings/PrimeGameAssets.asset";
+        private const string VictorySprites = "Assets/Sprites/Victory/";
+        private const string VictoryAudio = "Assets/audio/Victory/";
 
         /// <summary>Rebuilds Level1 with verified resource GUIDs and a consistent product configuration.</summary>
         [MenuItem("The PrimeGame/Create or update playable level")]
@@ -37,8 +39,14 @@ namespace ThePrimeGame.Editor
             art.star = Sprite("4cb9b036bc4229741ae6265e694b5485");
             art.pickup = Audio("7f59547e240bbf74383220012eb07036");
             art.snap = Audio("6888135da3a76aa49b09f1f02c59daac");
-            art.success = Audio("e219c0cdeaaf4444bab0006106938176");
+            art.success = Asset<AudioClip>(VictoryAudio + "victory_soft.wav");
             art.ambient = Audio("9302407b1932abf488e2121e6f24f838");
+            art.buttonTap = Asset<AudioClip>(VictoryAudio + "button_tap.wav");
+            art.restartSoft = Asset<AudioClip>(VictoryAudio + "restart_soft.wav");
+            art.victoryPanel = Asset<Sprite>(VictorySprites + "panel.png");
+            art.constructionBadge = Asset<Sprite>(VictorySprites + "construction_badge.png");
+            art.replayButton = VictoryButton("primary", "icon_replay");
+            art.viewConstructionButton = VictoryButton("secondary", "icon_view");
             EditorUtility.SetDirty(art);
             AssetDatabase.SaveAssets();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -60,35 +68,51 @@ namespace ThePrimeGame.Editor
             };
             PlayerSettings.productName = "The PrimeGame";
             PlayerSettings.companyName = "The PrimeGame Team";
-            PlayerSettings.bundleVersion = "2.0";
+            PlayerSettings.bundleVersion = "5.0";
             PlayerSettings.defaultScreenWidth = 1280;
             PlayerSettings.defaultScreenHeight = 800;
             PlayerSettings.resizableWindow = true;
             PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
             PlayerSettings.runInBackground = false;
             AssetDatabase.SaveAssets();
-            Debug.Log("PRIMEGAME_SETUP_OK: Level1 created with all original art and audio.");
+            Debug.Log("PRIMEGAME_SETUP_OK: Level1 created with the board and victory resources.");
         }
 
         /// <summary>Builds the active level with Mono and reports failure instead of presenting an incomplete build as ready.</summary>
         [MenuItem("The PrimeGame/Build for Windows")]
         public static void BuildWindows()
         {
-            if (!File.Exists(ScenePath)) CreateGameScene();
-            string output = Argument("-primeGameBuildPath") ?? Path.GetFullPath("Builds/Windows/ThePrimeGame.exe");
-            Directory.CreateDirectory(Path.GetDirectoryName(output));
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+            Build(BuildTarget.StandaloneWindows64, "Builds/Windows/ThePrimeGame.exe", "BuildSummary.json");
+        }
+
+        /// <summary>Produces a static website that can decompress its data on hosting without Unity-specific headers.</summary>
+        [MenuItem("The PrimeGame/Build for WebGL")]
+        public static void BuildWeb()
+        {
+            if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.WebGL, BuildTarget.WebGL))
+                throw new InvalidOperationException("Install WebGL Build Support for the Unity Editor running this command.");
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
+            PlayerSettings.WebGL.decompressionFallback = true;
+            Build(BuildTarget.WebGL, "Builds/WebGL", "WebGLBuildSummary.json");
+        }
+
+        private static void Build(BuildTarget target, string defaultOutput, string reportFile)
+        {
+            if (!File.Exists(ScenePath)) CreateGameScene();
+            string output = Path.GetFullPath(Argument("-primeGameBuildPath") ?? defaultOutput);
+            Directory.CreateDirectory(Path.GetDirectoryName(output));
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = new[] { ScenePath },
-                target = BuildTarget.StandaloneWindows64,
+                target = target,
                 locationPathName = output,
                 options = BuildOptions.None
             });
             // Export Unity's own result so the delivery does not rely on a manually written success claim.
             string resultsPath = Path.GetFullPath("TestResults");
             Directory.CreateDirectory(resultsPath);
-            File.WriteAllText(Path.Combine(resultsPath, "BuildSummary.json"), JsonUtility.ToJson(new BuildEvidence
+            File.WriteAllText(Path.Combine(resultsPath, reportFile), JsonUtility.ToJson(new BuildEvidence
             {
                 unityVersion = Application.unityVersion,
                 productVersion = PlayerSettings.bundleVersion,
@@ -100,7 +124,7 @@ namespace ThePrimeGame.Editor
                 completedUtc = DateTime.UtcNow.ToString("O")
             }, true));
             if (report.summary.result != BuildResult.Succeeded)
-                throw new InvalidOperationException("Windows build failed: " + report.summary.result);
+                throw new InvalidOperationException(target + " build failed: " + report.summary.result);
             Debug.Log("PRIMEGAME_BUILD_OK: " + output);
         }
 
@@ -109,6 +133,24 @@ namespace ThePrimeGame.Editor
         {
             public string unityVersion, productVersion, result, platform, bytes, completedUtc;
             public int errors, warnings;
+        }
+
+        private static PrimeGameAssets.VictoryButtonArt VictoryButton(string style, string icon)
+        {
+            return new PrimeGameAssets.VictoryButtonArt
+            {
+                normal = Asset<Sprite>(VictorySprites + style + "_normal.png"),
+                highlighted = Asset<Sprite>(VictorySprites + style + "_highlight.png"),
+                pressed = Asset<Sprite>(VictorySprites + style + "_pressed.png"),
+                icon = Asset<Sprite>(VictorySprites + icon + ".png")
+            };
+        }
+
+        private static T Asset<T>(string path) where T : UnityEngine.Object
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<T>(path);
+            if (asset == null) throw new FileNotFoundException("Missing victory asset: " + path);
+            return asset;
         }
 
         /// <summary>Finds supplied sprites by stable GUID so localized filenames do not leak into English source code.</summary>
