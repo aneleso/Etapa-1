@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -41,7 +40,6 @@ namespace ThePrimeGame
         private Button soundButton, restartButton, helpButton, motionButton;
         private RectTransform restartOverlay, restartPanel, victoryOverlay, victoryPanel;
         private Button keepPlaying, confirmRestart, replay, viewBuild;
-        private RectTransform starRect;
         private int lastWidth, lastHeight;
         private float scale;
         private readonly Color ink = GamePalette.Ink;
@@ -223,6 +221,8 @@ namespace ThePrimeGame
                 case AudioCue.Pickup: key = "audioPickup"; break;
                 case AudioCue.Snap: key = "audioSnap"; break;
                 case AudioCue.Success: key = "audioSuccess"; break;
+                case AudioCue.ButtonTap: key = "audioButtonTap"; break;
+                case AudioCue.Restart: key = "audioRestart"; break;
                 case AudioCue.Muted: key = "audioMuted"; break;
                 case AudioCue.Enabled: key = "audioEnabled"; break;
                 default: key = "audioReady"; break;
@@ -231,7 +231,9 @@ namespace ThePrimeGame
             if (muted && cue != AudioCue.Muted) description = GameText.Get("audioMutedCue", description);
             audioDescription.text = description;
             restartAudioDescription.text = description;
-            victoryAudioDescription.text = description;
+            // Keep the victory caption visible if the sound is toggled while its dialog is open.
+            string victoryCue = GameText.Get("audioSuccess");
+            victoryAudioDescription.text = muted ? GameText.Get("audioMutedCue", victoryCue) : victoryCue;
         }
         /// <summary>Refreshes both the count and navigation after a piece becomes unavailable.</summary>
         public void UpdateProgress(int count)
@@ -283,29 +285,14 @@ namespace ThePrimeGame
             victoryOverlay.gameObject.SetActive(true);
             RefreshNavigation();
             EventSystem.current.SetSelectedGameObject(replay.gameObject);
-            StartCoroutine(AnimateStar());
         }
 
         /// <summary>Restores the construction view and puts keyboard focus on restart.</summary>
         public void HideVictory()
         {
             victoryOverlay.gameObject.SetActive(false);
-            starRect.localScale = Vector3.one;
             RefreshNavigation();
             EventSystem.current?.SetSelectedGameObject(restartButton.gameObject);
-        }
-
-        /// <summary>Uses one short, non-flashing animation and exits immediately when reduced motion is enabled.</summary>
-        private IEnumerator AnimateStar()
-        {
-            float elapsed = 0f;
-            while (!manager.ReducedMotion && elapsed < 0.65f && VictoryVisible)
-            {
-                elapsed += Time.unscaledDeltaTime;
-                starRect.localScale = Vector3.one * Mathf.Lerp(0.85f, 1f, Mathf.SmoothStep(0, 1, elapsed / 0.65f));
-                yield return null;
-            }
-            starRect.localScale = Vector3.one;
         }
 
         /// <summary>Creates progress-protecting and success dialogs with their own visible audio descriptions.</summary>
@@ -327,19 +314,51 @@ namespace ThePrimeGame
 
             victoryOverlay = Panel("Victory Overlay", root, new Color32(250, 248, 243, 230), true, false);
             victoryPanel = Panel("Victory Panel", victoryOverlay, Color.white);
-            starRect = Picture("Achievement Star", victoryPanel, assets.star);
-            Place(starRect, 185, 22, 150, 150);
+            if (assets.victoryPanel != null)
+            {
+                var panelImage = victoryPanel.GetComponent<Image>();
+                panelImage.sprite = assets.victoryPanel;
+                panelImage.pixelsPerUnitMultiplier = 1.6f;
+            }
+            var badge = Picture("Construction Badge", victoryPanel, assets.constructionBadge != null
+                ? assets.constructionBadge : assets.star);
+            Place(badge, 177, 19, 166, 166);
             var victoryTitle = Label(GameText.Get("victoryTitle"), victoryPanel, 34, TextAnchor.MiddleCenter);
             var victoryNote = Label(GameText.Get("victoryNote"), victoryPanel, 22, TextAnchor.MiddleCenter);
             victoryAudioDescription = Label(GameText.Get("audioSuccess"), victoryPanel, 18, TextAnchor.MiddleCenter);
-            Place(victoryTitle.rectTransform, 20, 176, 480, 52);
-            Place(victoryNote.rectTransform, 20, 230, 480, 40);
-            Place(victoryAudioDescription.rectTransform, 20, 272, 480, 25);
-            replay = TextButton("Replay Button", GameText.Get("replayButton"), victoryPanel, manager.Restart);
-            viewBuild = TextButton("View Construction Button", GameText.Get("viewBuildButton"), victoryPanel, HideVictory);
-            Place((RectTransform)replay.transform, 30, 302, 220, 62);
-            Place((RectTransform)viewBuild.transform, 270, 302, 220, 62);
+            Place(victoryTitle.rectTransform, 26, 180, 468, 50);
+            Place(victoryNote.rectTransform, 26, 231, 468, 36);
+            Place(victoryAudioDescription.rectTransform, 26, 268, 468, 28);
+            replay = VictoryButton("Replay Button", "replayButton", assets.replayButton, manager.Replay);
+            viewBuild = VictoryButton("View Construction Button", "viewBuildButton",
+                assets.viewConstructionButton, manager.ViewConstruction);
+            Place((RectTransform)replay.transform, 105, 309, 310, 60);
+            Place((RectTransform)viewBuild.transform, 105, 380, 310, 60);
             victoryOverlay.gameObject.SetActive(false);
+        }
+
+        /// <summary>Uses supplied sprite states while keeping the label localizable and the icon decorative.</summary>
+        private Button VictoryButton(string name, string labelKey, PrimeGameAssets.VictoryButtonArt art,
+            UnityEngine.Events.UnityAction action)
+        {
+            var button = TextButton(name, GameText.Get(labelKey), victoryPanel, action);
+            if (art.normal == null) return button;
+            var image = button.GetComponent<Image>();
+            image.sprite = art.normal;
+            image.color = Color.white;
+            image.pixelsPerUnitMultiplier = 2.8f;
+            button.transition = Selectable.Transition.SpriteSwap;
+            button.spriteState = new SpriteState
+            {
+                highlightedSprite = art.highlighted,
+                selectedSprite = art.highlighted,
+                pressedSprite = art.pressed
+            };
+            var label = button.GetComponentInChildren<Text>();
+            Fill(label.rectTransform, 55, 4, 18, 4);
+            if (art.icon != null)
+                Place(Picture("Action Icon", button.transform, art.icon), 24, 16, 28, 28);
+            return button;
         }
 
         /// <summary>Wraps Tab navigation across currently usable controls, including reverse navigation with Shift.</summary>
@@ -454,14 +473,14 @@ namespace ThePrimeGame
             Place(keyboardLegend, 24, h - 22, w - 48, 20);
             keyboardLegend.gameObject.SetActive(!portrait);
             LayoutOverlay(restartOverlay, restartPanel, header, w, h, 266);
-            LayoutOverlay(victoryOverlay, victoryPanel, header, w, h, 390);
+            LayoutOverlay(victoryOverlay, victoryPanel, header, w, h, 468);
         }
 
         /// <summary>Centers each dialog and scales it to fit narrow windows without cropping its buttons.</summary>
         private static void LayoutOverlay(RectTransform overlay, RectTransform panel, float top, float w, float h, float panelHeight)
         {
             Place(overlay, 0, top, w, h - top);
-            float panelScale = Mathf.Min(1, (w - 40) / 520f);
+            float panelScale = Mathf.Clamp(Mathf.Min((w - 40) / 520f, (h - top - 24) / panelHeight), 0.1f, 1f);
             panel.localScale = Vector3.one * panelScale;
             panel.anchorMin = panel.anchorMax = panel.pivot = new Vector2(0.5f, 0.5f);
             panel.anchoredPosition = Vector2.zero;

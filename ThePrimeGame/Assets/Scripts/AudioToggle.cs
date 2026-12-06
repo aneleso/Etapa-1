@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace ThePrimeGame
 {
-    public enum AudioCue { Ready, Music, Pickup, Snap, Success, Muted, Enabled }
+    public enum AudioCue { Ready, Music, Pickup, Snap, Success, Muted, Enabled, ButtonTap, Restart }
 
     /// <summary>Plays local music and effects while publishing the same events for visible audio descriptions.</summary>
     public sealed class AudioToggle : MonoBehaviour
@@ -55,6 +55,15 @@ namespace ThePrimeGame
         public void Pickup() => Play(assets.pickup, 0.65f, AudioCue.Pickup);
         public void Snap() => Play(assets.snap, 0.75f, AudioCue.Snap);
         public void Success() => Play(assets.success, 0.7f, AudioCue.Success);
+        public void ButtonTap() => Play(assets.buttonTap, 0.5f, AudioCue.ButtonTap);
+
+        /// <summary>Ends any previous celebration while allowing the new round's cue to be heard immediately.</summary>
+        public void Restart(bool replayButtonPressed)
+        {
+            effects.Stop();
+            if (replayButtonPressed) ButtonTap();
+            Play(assets.restartSoft, 0.6f, AudioCue.Restart);
+        }
 
         /// <summary>Starts music after interaction and emits a visual equivalent before optionally playing the effect.</summary>
         private void Play(AudioClip clip, float volume, AudioCue cue)

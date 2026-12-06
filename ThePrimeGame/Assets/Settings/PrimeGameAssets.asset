@@ -25,5 +25,19 @@ MonoBehaviour:
   star: {fileID: 21300000, guid: 4cb9b036bc4229741ae6265e694b5485, type: 3}
   pickup: {fileID: 8300000, guid: 7f59547e240bbf74383220012eb07036, type: 3}
   snap: {fileID: 8300000, guid: 6888135da3a76aa49b09f1f02c59daac, type: 3}
-  success: {fileID: 8300000, guid: e219c0cdeaaf4444bab0006106938176, type: 3}
+  success: {fileID: 8300000, guid: f569aa619b3d51c1830ef05a39629f60, type: 3}
   ambient: {fileID: 8300000, guid: 9302407b1932abf488e2121e6f24f838, type: 3}
+  victoryPanel: {fileID: 21300000, guid: d4f3c9a601b55ffea40347cdcf1aee70, type: 3}
+  constructionBadge: {fileID: 21300000, guid: 32a59c08f167562482f0b7cfb0a7871a, type: 3}
+  buttonTap: {fileID: 8300000, guid: 79415eaa6ea1559799c1ed03ed2df4e5, type: 3}
+  restartSoft: {fileID: 8300000, guid: 536a81a439f55876b1dd28daaac492db, type: 3}
+  replayButton:
+    normal: {fileID: 21300000, guid: ba8eb4149d7a530e9d2466499ee910d1, type: 3}
+    highlighted: {fileID: 21300000, guid: 772b2e4118b859f9a3e00474e1e5a99d, type: 3}
+    pressed: {fileID: 21300000, guid: 110d798d172658d487df730bc7c4aee0, type: 3}
+    icon: {fileID: 21300000, guid: 8705fc048c9f5500bef302a5da388b6f, type: 3}
+  viewConstructionButton:
+    normal: {fileID: 21300000, guid: 1bcaeafebfa65fc2a756548e6e645d20, type: 3}
+    highlighted: {fileID: 21300000, guid: a84607ff677f59b3ae2a58a818fb6c90, type: 3}
+    pressed: {fileID: 21300000, guid: d880689d08055e53adff68b40833e290, type: 3}
+    icon: {fileID: 21300000, guid: 3feaf056b2425088b55e055fbe7fd38c, type: 3}
